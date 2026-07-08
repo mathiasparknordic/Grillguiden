@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Grillguiden</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --char:#141210;
+    --graphite:#1E1A17;
+    --graphite2:#2A2521;
+    --ash:#ECE4D9;
+    --smoke:#9A8E80;
+    --ember:#FF6B1A;
+    --flame:#FFB020;
+    --sear:#C43A12;
+    --line:rgba(236,228,217,0.09);
+    --ok:#7BB661;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{background:var(--char);color:var(--ash);font-family:'Inter',system-ui,sans-serif}
+  body{min-height:100dvh;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .display{font-family:'Anton','Oswald','Impact',sans-serif;font-weight:400;letter-spacing:.01em;text-transform:uppercase}
+  .wrap{max-width:640px;margin:0 auto;padding:0 16px 120px}
+
+  /* Header */
+  header{padding:26px 0 14px}
+  .kicker{font-size:12px;letter-spacing:.28em;color:var(--ember);font-weight:700;text-transform:uppercase}
+  h1.display{font-size:clamp(46px,15vw,72px);line-height:.9;margin-top:6px}
+  h1 .hot{color:var(--ember)}
+  .lede{color:var(--smoke);font-size:14px;margin-top:12px;max-width:44ch;line-height:1.5}
+  .lede b{color:var(--flame);font-weight:600}
+
+  /* Search */
+  .search{position:relative;margin:18px 0 8px}
+  .search input{width:100%;background:var(--graphite);border:1px solid var(--line);color:var(--ash);
+    font-size:16px;padding:14px 16px 14px 44px;border-radius:14px;outline:none;font-family:inherit}
+  .search input::placeholder{color:var(--smoke)}
+  .search input:focus{border-color:var(--ember)}
+  .search svg{position:absolute;left:15px;top:50%;transform:translateY(-50%);opacity:.5}
+
+  /* Category chips */
+  .cats{display:flex;gap:8px;overflow-x:auto;padding:12px 0 6px;scrollbar-width:none}
+  .cats::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;background:var(--graphite);border:1px solid var(--line);color:var(--smoke);
+    padding:9px 15px;border-radius:100px;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:.15s}
+  .chip.active{background:var(--ember);border-color:var(--ember);color:#1a0e04}
+  .chip:active{transform:scale(.96)}
+
+  /* Cards */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+  .card{background:var(--graphite);border:1px solid var(--line);border-radius:16px;padding:14px;cursor:pointer;
+    transition:.15s;position:relative;overflow:hidden;text-align:left}
+  .card:active{transform:scale(.97)}
+  .card:hover{border-color:rgba(255,107,26,.4)}
+  .card .emoji{font-size:30px;line-height:1;display:block}
+  .card .name{font-size:15px;font-weight:600;margin-top:10px}
+  .card .meta{font-size:12px;color:var(--smoke);margin-top:3px}
+  .heatdots{display:flex;gap:3px;margin-top:10px;align-items:center}
+  .heatdots .d{width:16px;height:4px;border-radius:2px;background:var(--graphite2)}
+  .heatdots .d.on{background:var(--ember)}
+  .heatlabel{font-size:10px;color:var(--smoke);letter-spacing:.08em;text-transform:uppercase;margin-left:4px}
+  .empty{grid-column:1/-1;text-align:center;color:var(--smoke);padding:40px 0;font-size:14px}
+
+  /* Sheet / detail */
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:.2s;z-index:40}
+  .scrim.show{opacity:1;pointer-events:auto}
+  .sheet{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--graphite);
+    border-radius:22px 22px 0 0;border-top:1px solid var(--line);max-width:640px;margin:0 auto;
+    transform:translateY(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);max-height:92dvh;overflow-y:auto;
+    padding:0 18px calc(24px + env(safe-area-inset-bottom))}
+  .sheet.show{transform:translateY(0)}
+  .grip{width:40px;height:4px;background:var(--graphite2);border-radius:2px;margin:10px auto 4px;position:sticky;top:0}
+  .sheet-head{display:flex;align-items:center;gap:14px;padding:8px 0 4px}
+  .sheet-head .emoji{font-size:40px}
+  .sheet-head h2{font-size:22px;font-weight:700}
+  .sheet-head .sub{font-size:13px;color:var(--smoke);margin-top:2px}
+  .closeX{margin-left:auto;background:var(--graphite2);border:none;color:var(--ash);width:34px;height:34px;
+    border-radius:50%;font-size:18px;cursor:pointer;flex:0 0 auto}
+
+  .section-label{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--smoke);font-weight:700;margin:20px 0 10px}
+
+  /* Doneness selector */
+  .done-bar{display:flex;border-radius:12px;overflow:hidden;border:1px solid var(--line)}
+  .done-seg{flex:1;padding:10px 4px;text-align:center;cursor:pointer;font-size:12px;font-weight:600;
+    background:var(--graphite2);color:var(--smoke);transition:.15s;border-right:1px solid var(--char)}
+  .done-seg:last-child{border-right:none}
+  .done-seg.active{color:var(--ash)}
+  .done-seg .t{display:block;font-size:11px;opacity:.85;font-weight:600;margin-top:2px}
+
+  /* Stat readout */
+  .stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+  .stat{background:var(--graphite2);border-radius:14px;padding:14px;border:1px solid var(--line)}
+  .stat .k{font-size:11px;color:var(--smoke);letter-spacing:.1em;text-transform:uppercase;font-weight:600}
+  .stat .v{font-size:26px;margin-top:6px;color:var(--ash)}
+  .stat .v .u{font-size:14px;color:var(--smoke)}
+  .stat.big{grid-column:1/-1}
+  .stat.big .v{font-size:34px}
+  .stat.temp .v{color:var(--flame)}
+
+  .tips{background:var(--graphite2);border-left:3px solid var(--ember);border-radius:0 12px 12px 0;
+    padding:12px 14px;margin-top:14px;font-size:13px;line-height:1.55;color:#d8cfc3}
+
+  .startbtn{width:100%;margin-top:20px;background:var(--ember);color:#1a0e04;border:none;
+    padding:17px;border-radius:16px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit;
+    display:flex;align-items:center;justify-content:center;gap:8px}
+  .startbtn:active{transform:scale(.98)}
+  .startbtn.ghost{background:var(--graphite2);color:var(--ash);margin-top:10px}
+
+  /* Timer overlay */
+  .timer{position:fixed;inset:0;z-index:70;background:var(--char);display:none;flex-direction:column;
+    align-items:center;justify-content:center;padding:24px;text-align:center}
+  .timer.show{display:flex}
+  .timer .food{font-size:15px;color:var(--smoke);font-weight:600}
+  .phase{font-size:13px;letter-spacing:.25em;text-transform:uppercase;color:var(--ember);font-weight:700;margin-top:6px}
+  .ring-wrap{position:relative;width:min(78vw,320px);aspect-ratio:1;margin:26px 0}
+  svg.ring{width:100%;height:100%;transform:rotate(-90deg)}
+  .ring .track{fill:none;stroke:var(--graphite2);stroke-width:14}
+  .ring .prog{fill:none;stroke:var(--ember);stroke-width:14;stroke-linecap:round;
+    filter:drop-shadow(0 0 10px rgba(255,107,26,.7));transition:stroke .3s}
+  .clock{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .clock .time{font-size:clamp(56px,20vw,88px);line-height:.9;color:var(--ash)}
+  .clock .of{font-size:13px;color:var(--smoke);margin-top:8px}
+  .tcontrols{display:flex;gap:12px;margin-top:8px}
+  .tbtn{background:var(--graphite);border:1px solid var(--line);color:var(--ash);
+    padding:15px 24px;border-radius:14px;font-size:15px;font-weight:600;cursor:pointer;font-family:inherit;min-width:120px}
+  .tbtn.primary{background:var(--ember);color:#1a0e04;border-color:var(--ember)}
+  .tbtn:active{transform:scale(.97)}
+
+  .flip-screen .phase{color:var(--flame)}
+  @keyframes pulseHot{0%,100%{filter:drop-shadow(0 0 8px rgba(255,107,26,.5))}50%{filter:drop-shadow(0 0 26px rgba(255,176,32,.9))}}
+  .timer.done .prog{stroke:var(--flame);animation:pulseHot 1s infinite}
+  .timer.done .time{color:var(--flame)}
+  @keyframes flash{0%,100%{opacity:1}50%{opacity:.35}}
+  .timer.flip .phase{animation:flash .8s infinite}
+
+  .foot{text-align:center;color:var(--smoke);font-size:11px;line-height:1.6;padding:26px 0 0}
+  @media(max-width:360px){.grid{grid-template-columns:1fr}}
+  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">Steketid &amp; kjernetemp</div>
+    <h1 class="display">Grill<span class="hot">guiden</span></h1>
+    <p class="lede">Tider er <b>veiledende</b> for gassgrill på middels-høy varme. Fasiten er alltid kjernetemperatur — bruk steketermometer når det teller.</p>
+  </header>
+
+  <div class="search">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+    <input id="q" type="text" placeholder="Søk – biff, kylling, laks, mais…" autocomplete="off">
+  </div>
+
+  <div class="cats" id="cats"></div>
+  <div class="grid" id="grid"></div>
+
+  <div class="foot">Kjernetemp følger Mattilsynets anbefalinger. Hel muskel (biff/lam) kan trygt spises rødere enn kvernet kjøtt og fjærkre, som må gjennomstekes.</div>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet"><div class="grip"></div><div id="sheetBody"></div></div>
+
+<div class="timer" id="timer">
+  <div class="food" id="tFood"></div>
+  <div class="phase" id="tPhase"></div>
+  <div class="ring-wrap">
+    <svg class="ring" viewBox="0 0 240 240">
+      <circle class="track" cx="120" cy="120" r="106"/>
+      <circle class="prog" id="tProg" cx="120" cy="120" r="106"/>
+    </svg>
+    <div class="clock"><div class="time" id="tTime">0:00</div><div class="of" id="tOf"></div></div>
+  </div>
+  <div class="tcontrols" id="tControls"></div>
+</div>
+
+<script>
+/* ---------- DATA ----------
+   sec = sekunder. perSide = true -> timer kjører side 1, ber deg vende, så side 2.
+   heat: 1=lav, 2=middels, 3=høy (visuell indikator + grilltemp-tekst)
+   temp = kjernetemperatur i °C (mål). null = ikke relevant (grønnsaker).
+*/
+const DATA = [
+  // --- KJØTT ---
+  {id:'biff',cat:'Kjøtt',emoji:'🥩',name:'Biff',sub:'Entrecôte/ytrefilet ~2,5 cm',heat:3,grill:'Høy, 230–260°C',type:'Direkte varme',perSide:true,
+   tips:'Tørk kjøttet, salt rett før. Sett skorpe på høy varme, hvil 5 min under folie før servering — da fordeler saften seg.',
+   doneness:[
+     {label:'Rare',temp:50,sec:120,note:'Rød og kald kjerne'},
+     {label:'Medium rare',temp:55,sec:180,note:'Rød, varm kjerne'},
+     {label:'Medium',temp:60,sec:240,note:'Rosa kjerne'},
+     {label:'Gjennom',temp:70,sec:330,note:'Gjennomstekt'}
+   ]},
+  {id:'burger',cat:'Kjøtt',emoji:'🍔',name:'Hamburger',sub:'Kvernet, ~2 cm',heat:2,grill:'Middels-høy, 200–230°C',type:'Direkte varme',perSide:true,temp:70,sec:210,
+   tips:'IKKE press burgeren — du presser ut all saften. Kvernet kjøtt må gjennomstekes til 70°C, i motsetning til hel biff.'},
+  {id:'svin',cat:'Kjøtt',emoji:'🐷',name:'Svinekotelett',sub:'~2 cm',heat:2,grill:'Middels, 180–210°C',type:'Direkte varme',perSide:true,temp:65,sec:270,
+   tips:'65°C gir saftig kotelett — moderne anbefaling, ikke tørrstek til 75. La den hvile noen minutter.'},
+  {id:'lam',cat:'Kjøtt',emoji:'🐑',name:'Lammekotelett',sub:'~2 cm',heat:3,grill:'Middels-høy, 220°C',type:'Direkte varme',perSide:true,temp:62,sec:210,
+   tips:'Nydelig medium på 60–62°C. Fettkanten kan flambere — flytt til indirekte sone hvis det tar fyr.'},
+  {id:'polser',cat:'Kjøtt',emoji:'🌭',name:'Grillpølser',sub:'Ferdigkokte',heat:2,grill:'Middels, 180°C',type:'Direkte varme',perSide:false,temp:70,sec:540,
+   tips:'De fleste norske grillpølser er ferdigkokte — du varmer dem bare gjennom. Rull ofte så de ikke sprekker. Ikke stikk hull.'},
+  {id:'brat',cat:'Kjøtt',emoji:'🥖',name:'Bratwurst / rå pølse',sub:'Rå kjøttdeig',heat:2,grill:'Middels, indirekte start',type:'Indirekte → direkte',perSide:false,temp:70,sec:840,
+   tips:'Rå pølse må til 70°C i kjernen. Start indirekte til den er gjennomvarm, avslutt over direkte varme for farge.'},
+  {id:'ribbe',cat:'Kjøtt',emoji:'🍖',name:'Spareribs',sub:'Lav & sakte',heat:1,grill:'Lav, 110–130°C',type:'Indirekte varme',perSide:false,temp:90,sec:9000,
+   tips:'2,5–3 timer indirekte. Målet er 90–95°C — da smelter bindevevet og kjøttet blir mørt. Pensle glaze siste 20 min.'},
+
+  // --- FJÆRKRE ---
+  {id:'kylfilet',cat:'Fjærkre',emoji:'🍗',name:'Kyllingfilet',sub:'Uten bein',heat:2,grill:'Middels, 190–210°C',type:'Direkte + indirekte',perSide:true,temp:75,sec:420,
+   tips:'Fjærkre MÅ til 75°C — ingen snarveier her. Bank fileten jevntykk, eller flytt til indirekte sone for å steke gjennom uten å brenne utsiden.'},
+  {id:'kyllar',cat:'Fjærkre',emoji:'🍗',name:'Kyllinglår',sub:'Med bein/skinn',heat:2,grill:'Middels, 180°C',type:'Indirekte varme',perSide:false,temp:75,sec:2100,
+   tips:'30–40 min indirekte, snu et par ganger. Tåler faktisk 80–83°C bedre enn filet — da blir de saftigere, ikke tørrere. Sprøtt skinn til slutt over direkte.'},
+
+  // --- FISK & SKALLDYR ---
+  {id:'laks',cat:'Fisk',emoji:'🐟',name:'Laksefilet',sub:'~2–3 cm, med skinn',heat:2,grill:'Middels, 180–200°C',type:'Direkte, skinnside ned',perSide:false,temp:52,sec:420,
+   tips:'Legg skinnsiden ned og la den ligge mest der — skinnet beskytter kjøttet. 52°C gir saftig, blank kjerne. Ikke snu mer enn én gang.'},
+  {id:'torsk',cat:'Fisk',emoji:'🐟',name:'Hvit fisk',sub:'Torsk/sei',heat:2,grill:'Middels, 180°C',type:'Indirekte / folie',perSide:false,temp:56,sec:600,
+   tips:'Mager fisk blir lett tørr. Grill i folie med smør og sitron, eller på en fiskerist. Ferdig ved 55–58°C når den flaker seg lett.'},
+  {id:'reker',cat:'Fisk',emoji:'🦐',name:'Reker / scampi',sub:'Store, i skall',heat:3,grill:'Høy, 220°C',type:'Direkte varme',perSide:true,temp:null,sec:150,
+   tips:'Går fort! Ferdig når de er rosa og krøller seg. Trekk dem av med en gang — overstekt scampi blir gummi.'},
+  {id:'makrell',cat:'Fisk',emoji:'🐟',name:'Hel makrell',sub:'Rensket',heat:2,grill:'Middels, 190°C',type:'Direkte varme',perSide:true,temp:null,sec:360,
+   tips:'Snitt i skinnet og salt godt. Ferdig når kjøttet slipper beinet lett. Feit fisk tåler grillen bra.'},
+
+  // --- GRØNNSAKER & VEGETAR ---
+  {id:'mais',cat:'Grønt',emoji:'🌽',name:'Maiskolbe',sub:'Med eller uten blader',heat:2,grill:'Middels, 180°C',type:'Direkte varme',perSide:false,temp:null,sec:1050,
+   tips:'15–20 min, rull jevnlig til den er gyllen med litt char. Pensle med smør og flaksalt etterpå.'},
+  {id:'squash',cat:'Grønt',emoji:'🥒',name:'Squash / aubergine',sub:'Skiver ~1 cm',heat:2,grill:'Middels, 190°C',type:'Direkte varme',perSide:true,temp:null,sec:210,
+   tips:'Pensle med olje så de ikke kleber. Fine grillstriper på 3–4 min per side — ikke la dem falle fra hverandre.'},
+  {id:'paprika',cat:'Grønt',emoji:'🫑',name:'Paprika',sub:'Halvert/i biter',heat:2,grill:'Middels, 190°C',type:'Direkte varme',perSide:true,temp:null,sec:270,
+   tips:'Grill til skinnet blærer og svartner litt — da blir de søte. Kan legges i pose etterpå så skinnet løsner lett.'},
+  {id:'asparges',cat:'Grønt',emoji:'🥬',name:'Asparges',sub:'Grønn',heat:2,grill:'Middels, 200°C',type:'Direkte varme',perSide:false,temp:null,sec:360,
+   tips:'Legg på tvers av risten eller bruk grillkurv. Litt olje, salt. Ferdig når den er myk med bitt og fått farge.'},
+  {id:'sopp',cat:'Grønt',emoji:'🍄',name:'Portobello',sub:'Hele hatter',heat:2,grill:'Middels, 190°C',type:'Direkte varme',perSide:true,temp:null,sec:300,
+   tips:'Legg hatten med undersiden opp først så saften samler seg. Fyll gjerne med hvitløkssmør.'},
+  {id:'halloumi',cat:'Grønt',emoji:'🧀',name:'Halloumi / grillost',sub:'Skiver ~1,5 cm',heat:2,grill:'Middels, 200°C',type:'Direkte varme',perSide:true,temp:null,sec:150,
+   tips:'Ren rist, litt olje på osten. 2–3 min per side til gylne grillstriper. Server straks — den blir seig kald.'}
+];
+
+const CATS = ['Alle','Kjøtt','Fjærkre','Fisk','Grønt'];
+let activeCat = 'Alle', query = '';
+
+/* ---------- RENDER LIST ---------- */
+const grid = document.getElementById('grid');
+const catsEl = document.getElementById('cats');
+CATS.forEach(c=>{
+  const b=document.createElement('button');
+  b.className='chip'+(c===activeCat?' active':'');
+  b.textContent=c; b.onclick=()=>{activeCat=c;syncChips();render();};
+  catsEl.appendChild(b);
+});
+function syncChips(){[...catsEl.children].forEach(ch=>ch.classList.toggle('active',ch.textContent===activeCat));}
+
+function render(){
+  const list = DATA.filter(d=>{
+    const okCat = activeCat==='Alle'||d.cat===activeCat;
+    const okQ = !query || (d.name+' '+d.sub).toLowerCase().includes(query);
+    return okCat && okQ;
+  });
+  grid.innerHTML='';
+  if(!list.length){grid.innerHTML='<div class="empty">Ingen treff. Prøv «biff», «kylling» eller «mais».</div>';return;}
+  list.forEach(d=>{
+    const t = d.doneness ? d.doneness[1].temp : d.temp;
+    const metaTemp = t!=null ? `${t}°C kjerne` : 'Etter farge';
+    const card=document.createElement('button');
+    card.className='card';
+    card.innerHTML=`
+      <span class="emoji">${d.emoji}</span>
+      <div class="name">${d.name}</div>
+      <div class="meta">${metaTemp}</div>
+      <div class="heatdots">
+        ${[1,2,3].map(n=>`<span class="d ${n<=d.heat?'on':''}"></span>`).join('')}
+        <span class="heatlabel">${['','Lav','Middels','Høy'][d.heat]} varme</span>
+      </div>`;
+    card.onclick=()=>openSheet(d.id);
+    grid.appendChild(card);
+  });
+}
+document.getElementById('q').addEventListener('input',e=>{query=e.target.value.trim().toLowerCase();render();});
+render();
+
+/* ---------- DETAIL SHEET ---------- */
+const sheet=document.getElementById('sheet'), scrim=document.getElementById('scrim'), sheetBody=document.getElementById('sheetBody');
+let current=null, doneIdx=1;
+
+function fmt(sec){const m=Math.floor(sec/60),s=sec%60;return `${m}:${s.toString().padStart(2,'0')}`;}
+function humanTime(sec){
+  const m=Math.round(sec/60);
+  if(m>=60){const h=Math.floor(m/60);const r=m%60;return r?`${h} t ${r} min`:`${h} time${h>1?'r':''}`;}
+  return `${m} min`;
+}
+
+function openSheet(id){
+  current=DATA.find(d=>d.id===id); doneIdx=1;
+  drawSheet();
+  scrim.classList.add('show'); sheet.classList.add('show');
+}
+function closeSheet(){scrim.classList.remove('show');sheet.classList.remove('show');}
+scrim.onclick=closeSheet;
+
+function activeSpec(){
+  if(current.doneness){const d=current.doneness[doneIdx];return {temp:d.temp,sec:d.sec,note:d.note};}
+  return {temp:current.temp,sec:current.sec,note:current.sub};
+}
+
+function drawSheet(){
+  const d=current, spec=activeSpec();
+  const perSideTxt = d.perSide ? 'per side' : 'totalt';
+  const totalTxt = d.perSide ? humanTime(spec.sec*2)+' totalt' : humanTime(spec.sec);
+  let doneHtml='';
+  if(d.doneness){
+    doneHtml=`<div class="section-label">Ønsket stekegrad</div>
+      <div class="done-bar">${d.doneness.map((x,i)=>`
+        <div class="done-seg ${i===doneIdx?'active':''}" style="${i===doneIdx?'background:'+doneColor(i,d.doneness.length):''}" data-i="${i}">
+          ${x.label}<span class="t">${x.temp}°C</span></div>`).join('')}</div>
+      <div style="font-size:12px;color:var(--smoke);margin-top:8px">${spec.note}</div>`;
+  }
+  sheetBody.innerHTML=`
+    <div class="sheet-head">
+      <span class="emoji">${d.emoji}</span>
+      <div><h2>${d.name}</h2><div class="sub">${d.sub}</div></div>
+      <button class="closeX" onclick="closeSheet()">×</button>
+    </div>
+    ${doneHtml}
+    <div class="section-label">Steketid &amp; varme</div>
+    <div class="stats">
+      <div class="stat big"><div class="k">Steketid ${perSideTxt}</div>
+        <div class="v">${humanTime(spec.sec)} ${d.perSide?'<span class="u">×2 sider · '+totalTxt+'</span>':''}</div></div>
+      <div class="stat temp"><div class="k">Kjernetemp</div>
+        <div class="v">${spec.temp!=null?spec.temp+'<span class="u">°C</span>':'—'}</div></div>
+      <div class="stat"><div class="k">Grilltemp</div>
+        <div class="v" style="font-size:16px;font-weight:600;font-family:Inter">${d.grill}</div></div>
+      <div class="stat" style="grid-column:1/-1"><div class="k">Metode</div>
+        <div class="v" style="font-size:16px;font-weight:600;font-family:Inter">${d.type}</div></div>
+    </div>
+    <div class="tips">💡 ${d.tips}</div>
+    <button class="startbtn" onclick="startTimer()">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 3v18l15-9z"/></svg>
+      Start timer${d.perSide?' – side 1':''}
+    </button>`;
+  sheetBody.querySelectorAll('.done-seg').forEach(seg=>seg.onclick=()=>{doneIdx=+seg.dataset.i;drawSheet();});
+}
+function doneColor(i,n){
+  const cols=['#B01E1E','#C4471C','#9C5A24','#6E4A2E']; // rå-rød → gjennomstekt-brun
+  return cols[Math.min(i,cols.length-1)];
+}
+
+/* ---------- TIMER ---------- */
+const T=document.getElementById('timer');
+const R=106, C=2*Math.PI*R;
+const tProg=document.getElementById('tProg');
+tProg.style.strokeDasharray=C;
+let interval=null, total=0, left=0, phase=null, running=false;
+
+function startTimer(){
+  closeSheet();
+  const spec=activeSpec();
+  document.getElementById('tFood').textContent=current.name+(current.doneness?' · '+current.doneness[doneIdx].label:'');
+  if(current.perSide){phase='side1';setClock(spec.sec,spec.sec,'Side 1');}
+  else{phase='single';setClock(spec.sec,spec.sec,current.temp!=null?'Grilltid':'Grilltid');}
+  T.classList.add('show');
+  run();
+}
+function setClock(t,tot,label){
+  total=tot;left=t;phase_label=label;
+  document.getElementById('tPhase').textContent=label;
+  document.getElementById('tOf').textContent='av '+fmt(tot);
+  paint();
+}
+function paint(){
+  document.getElementById('tTime').textContent=fmt(Math.max(left,0));
+  const frac=total>0?left/total:0;
+  tProg.style.strokeDashoffset=C*(1-frac);
+}
+function run(){
+  running=true;T.classList.remove('flip','done');
+  renderControls();
+  clearInterval(interval);
+  interval=setInterval(()=>{
+    left--;paint();
+    if(left<=0){clearInterval(interval);tick();advance();}
+  },1000);
+}
+function pause(){running=false;clearInterval(interval);renderControls();}
+function resume(){running=true;run();}
+function advance(){
+  const spec=activeSpec();
+  if(phase==='side1'){
+    phase='flip';beepFlip();T.classList.add('flip');
+    document.getElementById('tPhase').textContent='Vend maten!';
+    document.getElementById('tTime').textContent='↻';
+    document.getElementById('tOf').textContent='Snu og trykk fortsett';
+    running=false;renderControls();
+  } else {
+    phase='done';beepDone();T.classList.add('done');
+    document.getElementById('tPhase').textContent='Ferdig!';
+    const tmp=activeSpec().temp;
+    document.getElementById('tOf').textContent=tmp!=null?('Sjekk: '+tmp+'°C i kjernen'):'Sjekk farge/konsistens';
+    running=false;renderControls();
+  }
+}
+function nextSide(){
+  const spec=activeSpec();phase='side2';T.classList.remove('flip');
+  setClock(spec.sec,spec.sec,'Side 2');run();
+}
+function closeTimer(){clearInterval(interval);T.classList.remove('show','flip','done');running=false;}
+
+function renderControls(){
+  const c=document.getElementById('tControls');
+  if(phase==='flip'){
+    c.innerHTML=`<button class="tbtn primary" onclick="nextSide()">Snudd – start side 2</button>
+                 <button class="tbtn" onclick="closeTimer()">Lukk</button>`;
+  } else if(phase==='done'){
+    c.innerHTML=`<button class="tbtn primary" onclick="closeTimer()">Ferdig</button>`;
+  } else {
+    c.innerHTML=`<button class="tbtn" onclick="${running?'pause()':'resume()'}">${running?'Pause':'Fortsett'}</button>
+                 <button class="tbtn" onclick="closeTimer()">Avbryt</button>`;
+  }
+}
+
+/* ---------- LYD (Web Audio) ---------- */
+let actx=null;
+function ctx(){if(!actx)actx=new (window.AudioContext||window.webkitAudioContext)();return actx;}
+function beep(freq,dur,delay=0,vol=.5){
+  const a=ctx();const o=a.createOscillator(),g=a.createGain();
+  o.type='sine';o.frequency.value=freq;o.connect(g);g.connect(a.destination);
+  const t=a.currentTime+delay;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);
+  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.start(t);o.stop(t+dur+.02);
+}
+function tick(){}
+function beepFlip(){beep(660,.18,0);beep(660,.18,.28);}
+function beepDone(){beep(760,.22,0);beep(760,.22,.3);beep(1020,.5,.6);
+  if(navigator.vibrate)navigator.vibrate([200,120,200,120,400]);}
+
+/* Lås opp lyd på første interaksjon */
+document.body.addEventListener('touchstart',()=>{if(actx&&actx.state==='suspended')actx.resume();},{once:true});
+document.body.addEventListener('click',()=>{ctx().state==='suspended'&&ctx().resume();},{once:true});
+</script>
+</body>
+</html>
